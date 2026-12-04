@@ -152,3 +152,32 @@ test('tells how to set the response factory when it is missing', function () {
     expect(fn () => $handler->handle(new ServerRequest('GET', '/')))
         ->toThrow(LogicException::class, 'resolve it from the container, or call setResponseFactory()');
 });
+
+test('gives its factories to the handlers, for the other responses', function () {
+    $handler = new class extends Handler {
+        public function handle(ServerRequestInterface $request): ResponseInterface
+        {
+            return $this->responseFactory()->createResponse(202)->withBody($this->streamFactory()->createStream('queued'));
+        }
+    };
+    $handler->setResponseFactory(new Psr17Factory());
+    $handler->setStreamFactory(new Psr17Factory());
+
+    $response = $handler->handle(new ServerRequest('GET', '/'));
+
+    expect($response->getStatusCode())->toBe(202)
+        ->and((string)$response->getBody())->toBe('queued');
+});
+
+test('tells how to set the stream factory when it is missing', function () {
+    $handler = new class extends Handler {
+        public function handle(ServerRequestInterface $request): ResponseInterface
+        {
+            return $this->responseFactory()->createResponse()->withBody($this->streamFactory()->createStream(''));
+        }
+    };
+    $handler->setResponseFactory(new Psr17Factory());
+
+    expect(fn () => $handler->handle(new ServerRequest('GET', '/')))
+        ->toThrow(LogicException::class, 'resolve it from the container, or call setStreamFactory()');
+});

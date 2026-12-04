@@ -10,6 +10,7 @@ use Piccolo\Runtime\RunnerInterface;
 use Laminas\Stratigility\Middleware\{CallableMiddlewareDecorator, RequestHandlerMiddleware};
 use Laminas\Stratigility\{MiddlewarePipe, MiddlewarePipeInterface};
 use Mezzio\Router\{Route, RouteCollector};
+use Routing\{RouteDefinition, RouteLoaderInterface};
 use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 use Psr\Container\{ContainerExceptionInterface, ContainerInterface, NotFoundExceptionInterface};
 use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
@@ -288,10 +289,51 @@ final readonly class Application implements MiddlewareInterface, RequestHandlerI
     }
 
     /**
+     * Registers the routes of a loader, e.g. the AttributeRouteLoader reading the attributes of the handlers: each route
+     * runs the middlewares of its #[Middleware] attributes, then its handler, resolved from the container.
+     *
+     *  $app->loadRoutes(new AttributeRouteLoader('Application\\Handler', source_path('Application/Handler')));
+     *
+     * @throws InvalidArgumentException When a route has no path, or a handler that is neither a class name nor a
+     *                                  [class name, method] array.
+     */
+    public function loadRoutes(RouteLoaderInterface $loader): void
+    {
+        foreach ($loader->getRouteDefinitions() as $definition) {
+            $this->loadRoute($definition);
+        }
+    }
+
+    /**
      * @return Route[]
      */
     public function getRoutes(): array
     {
         return $this->routes->getRoutes();
+    }
+
+    private function loadRoute(RouteDefinition $definition): void
+    {
+        // The handler is the class of the [class, method] given by the AttributeRouteLoader: its handle() is called
+        $handler = is_array($definition->handler) ? $definition->handler[0] ?? null : $definition->handler;
+
+        if (!is_string($handler) || $handler === '') {
+            throw new InvalidArgumentException(sprintf(
+                'The handler of the route "%s" must be a class name, or a [class name, method] array, %s given',
+                $definition->name,
+                get_debug_type($definition->handler)
+            ));
+        }
+
+        if ($definition->path === '') {
+            throw new InvalidArgumentException(sprintf('The route "%s" has no path', $definition->name));
+        }
+
+        $this->route(
+            $definition->path,
+            [...array_values($definition->middlewares), $handler],
+            array_values($definition->methods),
+            $definition->name !== '' ? $definition->name : null
+        );
     }
 }

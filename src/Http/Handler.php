@@ -6,7 +6,7 @@ use InvalidArgumentException;
 use JsonException;
 use JsonSerializable;
 use LogicException;
-use Psr\Http\Message\{ResponseFactoryInterface, ResponseInterface, UriInterface};
+use Psr\Http\Message\{ResponseFactoryInterface, ResponseInterface, StreamFactoryInterface, UriInterface};
 use Psr\Http\Server\RequestHandlerInterface;
 use Awareness\{ResponseFactoryAwareInterface,
     ResponseFactoryAwareTrait,
@@ -16,6 +16,8 @@ use Awareness\{ResponseFactoryAwareInterface,
 /**
  * Base class for the request handlers, building responses with the PSR-17 factories (injected after resolution by
  * the container, see HttpFactoryServiceProvider), so that handlers do not depend on a PSR-7 implementation.
+ *
+ * For the other responses, responseFactory() and streamFactory() give the factories, never null.
  */
 abstract class Handler implements RequestHandlerInterface, ResponseFactoryAwareInterface, StreamFactoryAwareInterface
 {
@@ -84,12 +86,27 @@ abstract class Handler implements RequestHandlerInterface, ResponseFactoryAwareI
     }
 
     /**
+     * The response factory, for the responses not covered by the methods above.
+     *
      * @throws LogicException When the factory is not set: the handler is not resolved from the container.
      */
-    private function responseFactory(): ResponseFactoryInterface
+    protected function responseFactory(): ResponseFactoryInterface
     {
         return $this->responseFactory ?? throw new LogicException(sprintf(
             'The response factory of %s is not set: resolve it from the container, or call setResponseFactory()',
+            static::class
+        ));
+    }
+
+    /**
+     * The stream factory, e.g. to stream a file: $this->streamFactory()->createStreamFromFile($path).
+     *
+     * @throws LogicException When the factory is not set: the handler is not resolved from the container.
+     */
+    protected function streamFactory(): StreamFactoryInterface
+    {
+        return $this->streamFactory ?? throw new LogicException(sprintf(
+            'The stream factory of %s is not set: resolve it from the container, or call setStreamFactory()',
             static::class
         ));
     }
