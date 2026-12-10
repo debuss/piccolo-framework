@@ -2,10 +2,14 @@
 
 namespace Piccolo\Http;
 
+use Dom\XMLDocument;
+use DOMDocument;
 use InvalidArgumentException;
 use JsonException;
 use JsonSerializable;
 use LogicException;
+use RuntimeException;
+use SimpleXMLElement;
 use Psr\Http\Message\{ResponseFactoryInterface, ResponseInterface, StreamFactoryInterface, UriInterface};
 use Psr\Http\Server\RequestHandlerInterface;
 use Awareness\{ResponseFactoryAwareInterface,
@@ -34,9 +38,31 @@ abstract class Handler implements RequestHandlerInterface, ResponseFactoryAwareI
         return $this->content($content, 'text/plain; charset=utf-8', $status);
     }
 
-    protected function xml(string $content, int $status = 200): ResponseInterface
+    /**
+     * An XML response, from a string (UTF-8) or a document: DOMDocument, Dom\XMLDocument or SimpleXMLElement, serialized
+     * with its encoding, which gives the charset of the response.
+     *
+     * @throws RuntimeException When the document cannot be serialized
+     */
+    protected function xml(string|DOMDocument|XMLDocument|SimpleXMLElement $content, int $status = 200): ResponseInterface
     {
-        return $this->content($content, 'application/xml; charset=utf-8', $status);
+        if ($content instanceof SimpleXMLElement) {
+            $document = dom_import_simplexml($content)->ownerDocument;
+            $encoding = $document?->encoding;
+            $content = $content->asXML();
+        } elseif ($content instanceof DOMDocument) {
+            $encoding = $content->encoding;
+            $content = $content->saveXML();
+        } elseif ($content instanceof XMLDocument) {
+            $encoding = $content->charset;
+            $content = $content->saveXml();
+        }
+
+        if ($content === false) {
+            throw new RuntimeException('The XML document cannot be serialized');
+        }
+
+        return $this->content($content, sprintf('application/xml; charset=%s', strtolower($encoding ?? 'utf-8')), $status);
     }
 
     /**
