@@ -32,7 +32,7 @@ function makeHandler(): Handler
             return $this->text($content, $status);
         }
 
-        public function callXml(string $content, int $status = 200): ResponseInterface
+        public function callXml(string|DOMDocument|Dom\XMLDocument|SimpleXMLElement $content, int $status = 200): ResponseInterface
         {
             return $this->xml($content, $status);
         }
@@ -111,6 +111,55 @@ test('creates an XML response', function () {
         ->and($response->getHeaderLine('Content-Type'))->toBe('application/xml; charset=utf-8')
         ->and((string)$response->getBody())->toBe($xml);
 });
+
+test('creates an XML response from a document, in its encoding', function (object $document, string $charset, string $body) {
+    $response = makeHandler()->callXml($document);
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and($response->getHeaderLine('Content-Type'))->toBe('application/xml; charset=' . $charset)
+        ->and(trim((string)$response->getBody()))->toBe($body);
+})->with([
+    'DOMDocument' => [
+        function () {
+            $document = new DOMDocument('1.0', 'UTF-8');
+            $document->appendChild($document->createElement('post', 'Été'))->setAttribute('id', '1');
+
+            return $document;
+        },
+        'utf-8',
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<post id=\"1\">Été</post>",
+    ],
+    'DOMDocument in ISO-8859-1' => [
+        function () {
+            $document = new DOMDocument('1.0', 'ISO-8859-1');
+            $document->appendChild($document->createElement('post', 'Été'));
+
+            return $document;
+        },
+        'iso-8859-1',
+        "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<post>" . mb_convert_encoding('Été', 'ISO-8859-1', 'UTF-8') . '</post>',
+    ],
+    'DOMDocument without encoding' => [
+        function () {
+            $document = new DOMDocument();
+            $document->appendChild($document->createElement('post'));
+
+            return $document;
+        },
+        'utf-8',
+        "<?xml version=\"1.0\"?>\n<post/>",
+    ],
+    'Dom\XMLDocument' => [
+        fn () => Dom\XMLDocument::createFromString('<?xml version="1.0" encoding="UTF-8"?><post id="1">Été</post>'),
+        'utf-8',
+        '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<post id="1">Été</post>',
+    ],
+    'SimpleXMLElement' => [
+        fn () => new SimpleXMLElement('<?xml version="1.0" encoding="UTF-8"?><post id="1">Été</post>'),
+        'utf-8',
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<post id=\"1\">Été</post>",
+    ],
+]);
 
 test('redirects with a 302 Found by default', function () {
     $response = makeHandler()->callRedirect('/login');
