@@ -2,10 +2,11 @@
 
 namespace Piccolo\Testing;
 
+use Closure;
 use JsonException;
 use JsonSerializable;
 use Piccolo\{Application, Kernel};
-use Piccolo\Container\Container;
+use Piccolo\Container\{Container, ContainerBuilder};
 use Psr\Http\Message\{ServerRequestFactoryInterface, ServerRequestInterface, StreamFactoryInterface};
 
 /**
@@ -17,6 +18,12 @@ use Psr\Http\Message\{ServerRequestFactoryInterface, ServerRequestInterface, Str
  *
  * The application is booted once per client (configuration, container, pipeline and routes), then each request is
  * handled in its own scope, as in a FrankenPHP worker: the singletons are shared by the requests of a client.
+ *
+ * Services can be replaced, e.g. a client of an external API by a fake one:
+ *
+ *  new TestClient(dirname(__DIR__), static fn (ContainerBuilder $builder) =>
+ *      $builder->instance(PostClientInterface::class, new FakePostClient())
+ *  );
  *
  * The requests are created with the PSR-17 factories of the container, so that the tests do not depend on the PSR-7
  * implementation. Their query string is parsed into the query parameters.
@@ -30,10 +37,12 @@ final class TestClient
 
     /**
      * @param string $root The root directory of the application.
+     * @param (Closure(ContainerBuilder): mixed)|null $services Registers services after the ones of
+     *                                                          config/container.php, to replace them.
      */
-    public function __construct(string $root)
+    public function __construct(string $root, ?Closure $services = null)
     {
-        $this->kernel = Kernel::boot($root);
+        $this->kernel = Kernel::boot($root, $services);
         $this->application = $this->kernel->http();
     }
 

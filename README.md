@@ -67,8 +67,8 @@ loaded.
 
 | Lifetime | Framework services |
 |---|---|
-| Singleton | configuration, environment, paths, PSR-17 factories, logger, router and routing middlewares, pipeline, application, error handler, Problem Details, CORS, template renderer |
-| Scoped | none: for the services of the application with a per-request state (unit of work, current user, ...) |
+| Singleton | configuration, environment, paths, PSR-17 factories, logger, router and routing middlewares, pipeline, application, error handler, Problem Details, CORS |
+| Scoped | template renderer (its default parameters are the ones of a request); also for the services of the application with a per-request state (unit of work, current user, ...) |
 | Transient | the classes that are not registered: request handlers, middlewares, ... |
 
 Each request is handled in its own scope: the middlewares and handlers piped or routed as class names are resolved from
@@ -100,6 +100,14 @@ test('creates a post', function () {
 
     expect($client->get('/api/v1/posts/1')->json())->toHaveKey('id');
 });
+```
+
+The services of the application can be replaced, e.g. the client of an external API by a fake one:
+
+```php
+$client = new TestClient(dirname(__DIR__, 2), static fn (ContainerBuilder $builder) =>
+    $builder->instance(PostClientInterface::class, new FakePostClient())
+);
 ```
 
 `get()`, `head()`, `options()`, `delete()`, `post()`, `put()`, `patch()` (JSON body), `json()`, `form()`, `request()`,

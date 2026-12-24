@@ -73,3 +73,26 @@ test('fails with the status and the body of the response', function () {
 test('fails when the JSON body does not contain the data', function () {
     new TestClient(fixtureApp())->get('/echo')->assertJson(['method' => 'POST']);
 })->throws(AssertionFailedError::class, 'The JSON body does not contain the data');
+
+test('replaces services of the application, for this client only', function () {
+    $replaced = new TestClient(fixtureApp(), static fn (Piccolo\Container\ContainerBuilder $builder) =>
+        $builder->transient(Tests\Fixtures\NoopRequestHandler::class, static fn () => new class implements Psr\Http\Server\RequestHandlerInterface {
+            public function handle(Psr\Http\Message\ServerRequestInterface $request): Psr\Http\Message\ResponseInterface
+            {
+                return new Nyholm\Psr7\Response(418);
+            }
+        })
+    );
+
+    $replaced->get('/posts/1')->assertStatus(418);
+
+    expect(new TestClient(fixtureApp())->get('/posts/1')->status())->not->toBe(418);
+});
+
+test('replaces the services registered by config/container.php', function () {
+    $client = new TestClient(fixtureApp(), static fn (Piccolo\Container\ContainerBuilder $builder) =>
+        $builder->instance('fixture.environment', 'replaced')
+    );
+
+    expect($client->container()->get('fixture.environment'))->toBe('replaced');
+});
