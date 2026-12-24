@@ -4,6 +4,7 @@ namespace Piccolo;
 
 use Borsch\Config\{Aggregator, Config};
 use Borsch\Config\Provider\DotEnvProvider;
+use Closure;
 use Piccolo\Console\{AboutCommand,
     CacheClearCommand,
     CacheWarmupCommand,
@@ -35,7 +36,7 @@ use Symfony\Component\Console\CommandLoader\ContainerCommandLoader;
  *     are handled by the ErrorHandler middleware and logged instead. The timezone (TIMEZONE) applies to the whole
  *     application;
  *  4. the container: the service providers of the framework, then the definitions of config/container.php, which can
- *     replace them.
+ *     replace them, and the ones given to boot(), which can replace both (for the tests).
  *
  *  public/index.php: Kernel::boot(dirname(__DIR__))->http()->run();
  *  bin/console:      exit(Kernel::boot(dirname(__DIR__))->console()->run());
@@ -55,7 +56,12 @@ final class Kernel
         private readonly Container $container
     ) {}
 
-    public static function boot(string $root): self
+    /**
+     * @param string $root The root directory of the application.
+     * @param (Closure(ContainerBuilder): mixed)|null $services Registers services after the ones of
+     *                                                          config/container.php, e.g. fakes for the tests.
+     */
+    public static function boot(string $root, ?Closure $services = null): self
     {
         error_reporting(E_ALL);
 
@@ -91,6 +97,10 @@ final class Kernel
         $definitions = $paths->config('container.php');
         if (is_file($definitions)) {
             ConfigFile::closure($definitions)($builder, $config, $environment);
+        }
+
+        if ($services !== null) {
+            $services($builder);
         }
 
         return $kernel = new self($paths, $config, $environment, $builder->build());

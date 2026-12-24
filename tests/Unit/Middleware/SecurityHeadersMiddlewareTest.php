@@ -31,11 +31,11 @@ test('adds the security headers, without HSTS outside production', function () {
         ->and($response->hasHeader('Strict-Transport-Security'))->toBeFalse();
 });
 
-test('adds HSTS in production', function () {
+test('adds HSTS in production, without the subdomains', function () {
     $response = new SecurityHeadersMiddleware(Environment::Production)
         ->process(new ServerRequest('GET', '/'), respondWithHeaders());
 
-    expect($response->getHeaderLine('Strict-Transport-Security'))->toBe('max-age=31536000; includeSubDomains');
+    expect($response->getHeaderLine('Strict-Transport-Security'))->toBe('max-age=31536000');
 });
 
 test('keeps the headers set by the handler', function () {
