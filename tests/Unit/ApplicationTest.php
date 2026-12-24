@@ -343,12 +343,13 @@ test('loadRoutes() registers the routes of a loader, with their middlewares befo
         ->and($posts->getAllowedMethods())->toBe(['POST', 'PUT']);
 });
 
-test('loadRoutes() fails clearly for a route without handler class or without path', function (Routing\RouteDefinition $definition, string $message) {
+test('loadRoutes() fails clearly for a route without handler class, on another method than handle() or without path', function (Routing\RouteDefinition $definition, string $message) {
     ['app' => $app] = makeApplication();
 
     expect(fn () => $app->loadRoutes(routeLoader($definition)))->toThrow(InvalidArgumentException::class, $message);
 })->with([
     'a closure' => [new Routing\RouteDefinition(['GET'], '/a', fn () => null, 'a'), 'The handler of the route "a" must be a class name, or a [class name, method] array, Closure given'],
     'an empty array' => [new Routing\RouteDefinition(['GET'], '/b', [], 'b'), 'The handler of the route "b" must be a class name, or a [class name, method] array, array given'],
+    'another method' => [new Routing\RouteDefinition(['GET'], '/d', [NoopRequestHandler::class, 'show'], 'd'), 'The route "d" is defined on ' . NoopRequestHandler::class . '::show(), but only the handle() method of a handler can have routes'],
     'no path' => [new Routing\RouteDefinition(['GET'], '', NoopRequestHandler::class, 'c'), 'The route "c" has no path'],
 ]);

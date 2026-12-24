@@ -49,6 +49,12 @@ exit(Kernel::boot(dirname(__DIR__))->console()->run());
 The definitions of `config/container.php` are registered after the providers of the framework, so they can replace
 them (another logger, another PSR-7 implementation with `new HttpFactoryServiceProvider(...)`, ...).
 
+## Handlers and routes
+
+The handlers are PSR-15 request handlers, one class per action: the route attributes (`#[Get]`, `#[Post]`, ...) go on their
+`handle()` method, which can have several of them. A route attribute on another method is rejected when the routes are
+loaded.
+
 ## Lifetimes and worker mode
 
 | Lifetime | Framework services |
