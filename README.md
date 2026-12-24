@@ -49,6 +49,14 @@ exit(Kernel::boot(dirname(__DIR__))->console()->run());
 The definitions of `config/container.php` are registered after the providers of the framework, so they can replace
 them (another logger, another PSR-7 implementation with `new HttpFactoryServiceProvider(...)`, ...).
 
+## Production caches
+
+With `APP_ENV=production`, the routes are cached in `storage/cache`. `bin/console cache:warmup` regenerates these caches, to
+run on each deployment: the directory can then be read-only.
+
+When [Postino](https://github.com/debuss/postino) is installed, it also generates the HTTP clients of the interfaces found
+in `src/`, in `storage/cache/postino`: create the `ClientFactory` with `new FileCacheLoader(cache_path('postino'))`.
+
 ## Handlers and routes
 
 The handlers are PSR-15 request handlers, one class per action: the route attributes (`#[Get]`, `#[Post]`, ...) go on their

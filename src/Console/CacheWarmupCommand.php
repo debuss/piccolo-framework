@@ -4,6 +4,7 @@ namespace Piccolo\Console;
 
 use Piccolo\{Application, ConfigFile, Environment};
 use Mezzio\Router\RouterInterface;
+use Postino\Generator\Compiler;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -19,10 +20,13 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * FastRoute dispatch data), to be run on each deployment: the routes are then never scanned nor compiled by a request,
  * and the cache directory can be read-only.
  *
+ * When Postino (debuss-a/postino) is installed, the classes of the HTTP client interfaces found in `src/` are generated
+ * too, in `storage/cache/postino`: give this directory to its FileCacheLoader, cache_path('postino').
+ *
  * The services are resolved from the container once the previous caches are removed, as the router loads its cache
  * when it is created.
  */
-#[AsCommand(name: 'cache:warmup', description: 'Regenerates the production caches (routes)')]
+#[AsCommand(name: 'cache:warmup', description: 'Regenerates the production caches (routes, HTTP clients)')]
 class CacheWarmupCommand extends Command
 {
 
@@ -54,8 +58,24 @@ class CacheWarmupCommand extends Command
         $request = $this->container->get(ServerRequestFactoryInterface::class)->createServerRequest('GET', '/');
         $this->container->get(RouterInterface::class)->match($request);
 
+        $this->generateHttpClients($io);
+
         $io->success('The caches have been warmed up.');
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Postino is optional: without it, there is nothing to generate.
+     */
+    private function generateHttpClients(SymfonyStyle $io): void
+    {
+        if (!class_exists(Compiler::class) || !is_dir(source_path())) {
+            return;
+        }
+
+        $clients = new Compiler()->compile([source_path()], cache_path('postino'));
+
+        $io->writeln(sprintf(' %d HTTP client(s) generated.', count($clients)));
     }
 }
