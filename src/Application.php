@@ -295,7 +295,7 @@ final readonly class Application implements MiddlewareInterface, RequestHandlerI
      *  $app->loadRoutes(new AttributeRouteLoader('Application\\Handler', source_path('Application/Handler')));
      *
      * @throws InvalidArgumentException When a route has no path, or a handler that is neither a class name nor a
-     *                                  [class name, method] array.
+     *                                  [class name, method] array, or is defined on another method than handle().
      */
     public function loadRoutes(RouteLoaderInterface $loader): void
     {
@@ -322,6 +322,18 @@ final readonly class Application implements MiddlewareInterface, RequestHandlerI
                 'The handler of the route "%s" must be a class name, or a [class name, method] array, %s given',
                 $definition->name,
                 get_debug_type($definition->handler)
+            ));
+        }
+
+        // The handlers are PSR-15 ones: a route attribute on another method would silently run handle() instead
+        $method = is_array($definition->handler) ? $definition->handler[1] ?? 'handle' : 'handle';
+
+        if (!is_string($method) || strcasecmp($method, 'handle') !== 0) {
+            throw new InvalidArgumentException(sprintf(
+                'The route "%s" is defined on %s::%s(), but only the handle() method of a handler can have routes',
+                $definition->name,
+                $handler,
+                is_string($method) ? $method : get_debug_type($method)
             ));
         }
 
