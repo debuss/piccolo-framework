@@ -13,8 +13,9 @@ use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
  * - `X-Content-Type-Options: nosniff`: browsers do not guess the type of a response (e.g. a text rendered as HTML);
  * - `Referrer-Policy: strict-origin-when-cross-origin`: the other sites only get the origin of a link, not its path;
  * - `X-Frame-Options: DENY`: the pages cannot be displayed in a frame of another site (clickjacking);
- * - `Strict-Transport-Security: max-age=31536000; includeSubDomains`, in production only: browsers only use HTTPS for
- *   the domain and its subdomains for a year. Never outside production, where it would stick to localhost.
+ * - `Strict-Transport-Security: max-age=31536000`, in production only: browsers only use HTTPS for the domain for a year.
+ *   Never outside production, where it would stick to localhost. The subdomains are not included, as one still in HTTP
+ *   would not be reachable any more: when all of them use HTTPS, give `max-age=31536000; includeSubDomains`.
  *
  * Piped right after the RequestIdMiddleware, so that the error responses have them too. A header can be replaced, or
  * removed with null, in config/container.php:
@@ -35,7 +36,7 @@ readonly class SecurityHeadersMiddleware implements MiddlewareInterface
     ];
 
     public const array PRODUCTION_HEADERS = [
-        'Strict-Transport-Security' => 'max-age=31536000; includeSubDomains',
+        'Strict-Transport-Security' => 'max-age=31536000',
     ];
 
     /** @var array<string, string> */
